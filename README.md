@@ -39,7 +39,7 @@ terraform {
   required_providers {
     phasetwo = {
       source  = "p2-inc/phasetwo"
-      version = "~> 0.1"
+      version = "~> 1.0"
     }
   }
 }
