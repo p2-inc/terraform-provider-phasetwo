@@ -56,6 +56,24 @@ func (e BillingPeriod) Valid() bool {
 	}
 }
 
+// Defines values for BillingSource.
+const (
+	AwsMarketplace BillingSource = "aws_marketplace"
+	Stripe         BillingSource = "stripe"
+)
+
+// Valid indicates whether the value is a known member of the BillingSource enum.
+func (e BillingSource) Valid() bool {
+	switch e {
+	case AwsMarketplace:
+		return true
+	case Stripe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CertificateStatusMapping.
 const (
 	CertificateStatusMappingEXPIRED            CertificateStatusMapping = "EXPIRED"
@@ -131,6 +149,24 @@ func (e ClusterState) Valid() bool {
 	}
 }
 
+// Defines values for ClusterWorkspaceStatusWorkspace.
+const (
+	APPSDEPLOY ClusterWorkspaceStatusWorkspace = "APPS_DEPLOY"
+	APPSINFRA  ClusterWorkspaceStatusWorkspace = "APPS_INFRA"
+)
+
+// Valid indicates whether the value is a known member of the ClusterWorkspaceStatusWorkspace enum.
+func (e ClusterWorkspaceStatusWorkspace) Valid() bool {
+	switch e {
+	case APPSDEPLOY:
+		return true
+	case APPSINFRA:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentState.
 const (
 	DeploymentStateACTIVE   DeploymentState = "ACTIVE"
@@ -149,6 +185,42 @@ func (e DeploymentState) Valid() bool {
 	case DeploymentStateFAILED:
 		return true
 	case DeploymentStatePENDING:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsRouting.
+const (
+	AMBIGUOUS         DnsRouting = "AMBIGUOUS"
+	CLOUDFLAREPROXIED DnsRouting = "CLOUDFLARE_PROXIED"
+	CLOUDFRONT        DnsRouting = "CLOUDFRONT"
+	CNAMEELSEWHERE    DnsRouting = "CNAME_ELSEWHERE"
+	CNAMETOTARGET     DnsRouting = "CNAME_TO_TARGET"
+	FLATTENED         DnsRouting = "FLATTENED"
+	NOTRESOLVING      DnsRouting = "NOT_RESOLVING"
+	OTHERADDRESSES    DnsRouting = "OTHER_ADDRESSES"
+)
+
+// Valid indicates whether the value is a known member of the DnsRouting enum.
+func (e DnsRouting) Valid() bool {
+	switch e {
+	case AMBIGUOUS:
+		return true
+	case CLOUDFLAREPROXIED:
+		return true
+	case CLOUDFRONT:
+		return true
+	case CNAMEELSEWHERE:
+		return true
+	case CNAMETOTARGET:
+		return true
+	case FLATTENED:
+		return true
+	case NOTRESOLVING:
+		return true
+	case OTHERADDRESSES:
 		return true
 	default:
 		return false
@@ -527,6 +599,9 @@ type BillingContact struct {
 // BillingPeriod defines model for BillingPeriod.
 type BillingPeriod string
 
+// BillingSource defines model for BillingSource.
+type BillingSource string
+
 // CertificateStatusMapping TLS certificate status of a custom domain.
 type CertificateStatusMapping string
 
@@ -629,6 +704,21 @@ type ClusterNamePrefix struct {
 	Prefix string `json:"prefix"`
 }
 
+// ClusterRunningWorkflows Who holds each of a cluster's workspaces, and who is waiting.
+type ClusterRunningWorkflows struct {
+	ClusterId   string `json:"cluster_id"`
+	ClusterName string `json:"cluster_name"`
+
+	// OrganizationId The organization that owns the cluster. Absent for a shared cluster.
+	OrganizationId *string `json:"organization_id,omitempty"`
+
+	// OrganizationName Absent for a shared cluster.
+	OrganizationName *string `json:"organization_name,omitempty"`
+
+	// Workspaces Both workspaces, apps-infra first, even a free one.
+	Workspaces []ClusterWorkspaceStatus `json:"workspaces"`
+}
+
 // ClusterState Lifecycle state of a dedicated cluster.
 type ClusterState string
 
@@ -655,6 +745,45 @@ type ClusterSystemInfoRepresentation struct {
 	UserTimezone   *string `json:"userTimezone,omitempty"`
 	Version        *string `json:"version,omitempty"`
 }
+
+// ClusterWorkspaceEntry A workflow holding or waiting for a workspace.
+type ClusterWorkspaceEntry struct {
+	// GrantedAt When it was given the workspace (ISO-8601). Absent while waiting.
+	GrantedAt *string `json:"granted_at,omitempty"`
+
+	// QueuedAt When the workflow got in line (ISO-8601).
+	QueuedAt string `json:"queued_at"`
+
+	// RunId The run that holds the workspace or last checked its place. Absent until the workflow first checks.
+	RunId *string `json:"run_id,omitempty"`
+
+	// TemporalUrl The run on the Temporal UI, or the workflow without a run ID. Absent when Temporal isn't configured.
+	TemporalUrl *string `json:"temporal_url,omitempty"`
+
+	// TrackingIssueUrl The workflow's tracking issue on GitHub. Absent until the workflow opens it, or when the workflow didn't answer in time.
+	TrackingIssueUrl *string `json:"tracking_issue_url,omitempty"`
+
+	// WorkflowId The Temporal workflow ID, e.g. `upgrade-cluster-acme`.
+	WorkflowId string `json:"workflow_id"`
+
+	// WorkflowType The Temporal workflow type, e.g. `UpgradeClusterWorkflow`.
+	WorkflowType string `json:"workflow_type"`
+}
+
+// ClusterWorkspaceStatus Who holds one of a cluster's workspaces, and who is waiting for it.
+type ClusterWorkspaceStatus struct {
+	// Holder The workflow changing the workspace. Absent when nobody holds it.
+	Holder *ClusterWorkspaceEntry `json:"holder,omitempty"`
+
+	// Queue The workflows waiting for the workspace, first in line first. A workflow that needs both workspaces is in both queues, and one queued behind it waits for it even when its own workspace is free.
+	Queue []ClusterWorkspaceEntry `json:"queue"`
+
+	// Workspace `APPS_INFRA` (the cluster's Terraform: DNS, certificates, CloudFront, WAF IP lists) or `APPS_DEPLOY` (its Helm values: image tag, replicas, env vars, extensions).
+	Workspace ClusterWorkspaceStatusWorkspace `json:"workspace"`
+}
+
+// ClusterWorkspaceStatusWorkspace `APPS_INFRA` (the cluster's Terraform: DNS, certificates, CloudFront, WAF IP lists) or `APPS_DEPLOY` (its Helm values: image tag, replicas, env vars, extensions).
+type ClusterWorkspaceStatusWorkspace string
 
 // ConsoleLink defines model for ConsoleLink.
 type ConsoleLink struct {
@@ -712,8 +841,11 @@ type CustomerDomainValidation struct {
 
 // DedicatedClusterRequest defines model for DedicatedClusterRequest.
 type DedicatedClusterRequest struct {
-	// BillingPeriod Billing period. Required unless `price_id` is set. Starter is only available monthly.
+	// BillingPeriod Billing period. Required unless `price_id` is set, in which case it must match that price's period if given. Starter is only available monthly.
 	BillingPeriod *BillingPeriod `json:"billing_period,omitempty"`
+
+	// BillingSource What pays for the cluster: `stripe` (the default) or `aws_marketplace`, which draws on the organization's linked AWS Marketplace contract. With `aws_marketplace`, `tier` must be `premium` or `enterprise` and have free capacity (see `org.awsMarketplace.get`); `billing_period`, `price_id` and `payment_method_id` don't apply, and the cluster starts provisioning at once.
+	BillingSource *BillingSource `json:"billing_source,omitempty"`
 
 	// Domain Custom domain to associate with the cluster at creation. Must be a valid domain name.
 	Domain *string `json:"domain,omitempty"`
@@ -727,15 +859,15 @@ type DedicatedClusterRequest struct {
 	// PaymentMethodId ID of an existing payment method on the organization's Stripe customer to charge immediately. When omitted, the response instead returns a Stripe Checkout link.
 	PaymentMethodId *string `json:"payment_method_id,omitempty"`
 
-	// PriceId Deprecated. Explicit Stripe price ID. When set, `tier` and `billing_period` are not required.
+	// PriceId Deprecated; use `tier` and `billing_period`. Stripe price ID, which must be one of the prices configured for `tier` (starter: monthly only); any other value is rejected. `tier` is still required.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PriceId *string `json:"price_id,omitempty"`
 
 	// Region Region to provision the cluster in. Must be one of the values returned by `cluster.region.list`.
 	Region string `json:"region"`
 
-	// Tier Subscription tier, which determines the cluster's resource limits. Required unless `price_id` is set.
-	Tier *Tier `json:"tier,omitempty"`
+	// Tier Subscription tier, which determines the cluster's resource limits and price.
+	Tier Tier `json:"tier"`
 }
 
 // Deployment defines model for Deployment.
@@ -760,6 +892,12 @@ type Deployment struct {
 
 	// OrgId ID of the organization that owns the deployment.
 	OrgId *string `json:"org_id,omitempty"`
+
+	// RealmEnabled Whether the realm is enabled in Keycloak, as last seen. A realm can be disabled from its own admin console, and a disabled realm refuses every login. Null when it has not been checked yet. For a live answer use `deployment.realmStatus.get`.
+	RealmEnabled *bool `json:"realmEnabled,omitempty"`
+
+	// RealmEnabledCheckedAt When `realmEnabled` was last checked, as an ISO-8601 instant. Null when never checked.
+	RealmEnabledCheckedAt *string `json:"realmEnabledCheckedAt,omitempty"`
 
 	// Region Region of the cluster hosting this deployment.
 	Region *string `json:"region,omitempty"`
@@ -818,6 +956,43 @@ type DeprovisionRequest struct {
 	Confirm *string `json:"confirm,omitempty"`
 }
 
+// DnsRouting How a custom domain's public DNS reaches the cluster.
+type DnsRouting string
+
+// DnsRoutingCheck The DNS routing of a cluster's default hostname and custom domains.
+type DnsRoutingCheck struct {
+	// Debounced True when the cluster was checked moments ago, so this is the stored state and no resolver was asked.
+	Debounced *bool `json:"debounced,omitempty"`
+
+	// DefaultHostname The default hostname, <cluster>.global.auth.ac: which edge it resolves to (CLOUDFRONT, CLOUDFLARE_PROXIED, OTHER_ADDRESSES or NOT_RESOLVING). Its id is null.
+	DefaultHostname *DomainDnsRouting   `json:"defaultHostname,omitempty"`
+	Domains         *[]DomainDnsRouting `json:"domains,omitempty"`
+}
+
+// DomainDnsRouting How a custom domain's public DNS reaches its cluster.
+type DomainDnsRouting struct {
+	// CheckedAt When the classification was last confirmed, as epoch milliseconds.
+	CheckedAt *int64 `json:"checkedAt,omitempty"`
+
+	// Detail What the classification was based on: the CNAME chain and addresses.
+	Detail *string `json:"detail,omitempty"`
+
+	// Domain The custom hostname.
+	Domain *string `json:"domain,omitempty"`
+
+	// Error Why this check could not classify the domain (no answer in time, SERVFAIL, the resolvers disagreeing). The stored classification is left as it was. Only in a check's response.
+	Error *string `json:"error,omitempty"`
+
+	// Id ID of the custom domain; null for the default hostname.
+	Id *string `json:"id,omitempty"`
+
+	// Resolvers What each resolver saw. Only in a check's response.
+	Resolvers *[]ResolverAnswer `json:"resolvers,omitempty"`
+
+	// Routing The last successful classification, or null if none has succeeded yet.
+	Routing *DnsRouting `json:"routing,omitempty"`
+}
+
 // DomainRecord A single DNS record to create for domain validation.
 type DomainRecord struct {
 	// Name Record name (the left-hand side).
@@ -838,6 +1013,18 @@ type DomainStatusMapping string
 
 // DomainType What a custom hostname is used for.
 type DomainType string
+
+// DownloadUrl A short-lived, presigned S3 URL to download an uploaded resource file from.
+type DownloadUrl struct {
+	// ExpiresAt When `url` stops working, as epoch milliseconds.
+	ExpiresAt int64 `json:"expires_at"`
+
+	// FileName The name the browser saves the file under.
+	FileName string `json:"file_name"`
+
+	// Url Presigned URL to `GET` the file from. The response is an attachment named `file_name`.
+	Url string `json:"url"`
+}
 
 // EndpointType Which endpoints an IP rule governs. `ADMIN` covers the cluster's admin console; `REALMS` covers its realm endpoints.
 type EndpointType string
@@ -988,7 +1175,7 @@ type IpRestrictionsRequest struct {
 
 // IpRule defines model for IpRule.
 type IpRule struct {
-	// Address IPv4 address or CIDR block, e.g. `203.0.113.4/32`.
+	// Address IPv4 or IPv6 CIDR block, e.g. `203.0.113.4/32` or `2001:db8::/48`. It must be the network address of its prefix; an IPv6 block is stored in its RFC 5952 form.
 	Address string `json:"address"`
 
 	// Alias Human-readable label for the rule.
@@ -1360,6 +1547,18 @@ type ProtectedAppVerificationResult string
 // ProtectedAppVerificationSecret Which secret was tested.
 type ProtectedAppVerificationSecret string
 
+// RealmStatus defines model for RealmStatus.
+type RealmStatus struct {
+	// CheckedAt When `enabled` was read from the cluster, as an ISO-8601 instant. Null when never.
+	CheckedAt *string `json:"checkedAt,omitempty"`
+
+	// Enabled Whether the realm is enabled. A disabled realm refuses every login, the admin console included. Null when it is unknown: the cluster could not be reached and the realm has never been checked.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Live True when `enabled` was just read from the cluster (or from a read of the last few seconds). False when the cluster could not be reached and this is the last value seen.
+	Live bool `json:"live"`
+}
+
 // RedirectLink defines model for RedirectLink.
 type RedirectLink struct {
 	// Link URL to redirect the browser to. Single-use and short-lived.
@@ -1387,6 +1586,16 @@ type Region struct {
 	Region string `json:"region"`
 }
 
+// ResolverAnswer What one resolver saw.
+type ResolverAnswer struct {
+	Detail   *string `json:"detail,omitempty"`
+	Error    *string `json:"error,omitempty"`
+	Resolver *string `json:"resolver,omitempty"`
+
+	// Routing How a custom domain's public DNS reaches the cluster.
+	Routing *DnsRouting `json:"routing,omitempty"`
+}
+
 // ResourceLimits defines model for ResourceLimits.
 type ResourceLimits string
 
@@ -1404,7 +1613,7 @@ type ResumeCheckoutRequest struct {
 	// BillingPeriod Billing period for premium/enterprise clusters. Ignored for starter, which is monthly-only. Defaults to monthly.
 	BillingPeriod *BillingPeriod `json:"billing_period,omitempty"`
 
-	// PriceId Deprecated. Explicit Stripe price ID, overriding the price derived from the cluster's stored tier.
+	// PriceId Deprecated; use billing_period. Stripe price ID, which must be one of the prices configured for the cluster's stored tier; any other value is rejected.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PriceId *string `json:"price_id,omitempty"`
 }
@@ -1413,6 +1622,15 @@ type ResumeCheckoutRequest struct {
 type RootRedirect struct {
 	// Url An https URL on the same registrable domain as the custom domain, or on the domain of another custom domain of the cluster. Null or empty clears the redirect.
 	Url nullable.Nullable[string] `json:"url,omitempty"`
+}
+
+// RunningWorkflows The workflows changing clusters' workspaces, and those waiting to.
+type RunningWorkflows struct {
+	// Clusters Only the clusters with a workflow holding or waiting, by name.
+	Clusters []ClusterRunningWorkflows `json:"clusters"`
+
+	// TemporalUrl The Temporal UI's workflow list, where finished workflows can be browsed. Absent when Temporal isn't configured.
+	TemporalUrl *string `json:"temporal_url,omitempty"`
 }
 
 // Secret defines model for Secret.
@@ -1555,6 +1773,9 @@ type ClusterDeploymentListParams struct {
 
 // ClusterDeploymentImportMultipartBody defines parameters for ClusterDeploymentImport.
 type ClusterDeploymentImportMultipartBody struct {
+	// ApplySecureDefaults Optional, default `false`. When `true`, Phase Two's recommended security settings are applied to the imported realm, which can change its configuration: brute-force detection is turned on (with Phase Two's thresholds unless the file already has it on), login and admin events are turned on, a password policy is set if the file has none, and the password grant is turned off on the built-in `admin-cli`, `account-console` and `security-admin-console` clients and the standard flow on `account`.
+	ApplySecureDefaults *bool `json:"apply-secure-defaults,omitempty"`
+
 	// DeploymentName Name for the new deployment.
 	DeploymentName interface{} `json:"deployment-name"`
 
@@ -1786,7 +2007,7 @@ type ClientInterface interface {
 	// Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 	//
 	// - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-	// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+	// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 	// - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 	//
 	// Takes any type of body and a specified content type.
@@ -1799,7 +2020,7 @@ type ClientInterface interface {
 	// Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 	//
 	// - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-	// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+	// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 	// - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 	//
 	// Takes a body of the `application/json` content type.
@@ -1899,7 +2120,7 @@ type ClientInterface interface {
 
 	// ClusterDeploymentImportWithBody Create a deployment from a realm export.
 	//
-	// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier.
+	// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier. By default the realm is created as imported; set `apply-secure-defaults` to `true` to also apply Phase Two's recommended security settings, which can change the imported configuration.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2139,6 +2360,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /clusters/{id}/extensions/{extensionId}/standalone/confirm (the `ClusterExtensionStandaloneConfirm` operationId).
 	ClusterExtensionStandaloneConfirm(ctx context.Context, id string, extensionId string, body ClusterExtensionStandaloneConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ClusterExtensionStandaloneDownloadUrlGet Create a download URL for a standalone extension.
+	//
+	// Returns a presigned S3 URL, valid for 5 minutes, to download the extension's currently confirmed file. The file is served as an attachment named `file_name`. Allowed for whoever may upload the extension.
+	//
+	// Corresponds with GET /clusters/{id}/extensions/{extensionId}/standalone/download-url (the `ClusterExtensionStandaloneDownloadUrlGet` operationId).
+	ClusterExtensionStandaloneDownloadUrlGet(ctx context.Context, id string, extensionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClusterExtensionVersionCreateWithBody Create a new extension version.
 	//
 	// Registers a new version of a Keycloak-version-dependent extension for a target major version. This only creates the version record; use the returned version's upload URL to upload its jar.
@@ -2182,7 +2410,7 @@ type ClientInterface interface {
 
 	// ClusterExtensionVersionConfirmWithBody Confirm an extension version upload.
 	//
-	// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+	// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2191,12 +2419,19 @@ type ClientInterface interface {
 
 	// ClusterExtensionVersionConfirm Confirm an extension version upload.
 	//
-	// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+	// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /clusters/{id}/extensions/{extensionId}/versions/{versionId}/confirm (the `ClusterExtensionVersionConfirm` operationId).
 	ClusterExtensionVersionConfirm(ctx context.Context, id string, extensionId string, versionId string, body ClusterExtensionVersionConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClusterExtensionVersionDownloadUrlGet Create a download URL for an extension version.
+	//
+	// Returns a presigned S3 URL, valid for 5 minutes, to download the version's uploaded jar. The file is served as an attachment named `file_name`. Allowed for whoever may upload the version.
+	//
+	// Corresponds with GET /clusters/{id}/extensions/{extensionId}/versions/{versionId}/download-url (the `ClusterExtensionVersionDownloadUrlGet` operationId).
+	ClusterExtensionVersionDownloadUrlGet(ctx context.Context, id string, extensionId string, versionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClusterExtensionVersionReport Read the security scan report for an extension version.
 	//
@@ -2434,7 +2669,7 @@ type ClientInterface interface {
 
 	// DeploymentUpdateWithBody Update a deployment by ID.
 	//
-	// Updates mutable settings of a deployment. Only the owner may update it.
+	// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2443,7 +2678,7 @@ type ClientInterface interface {
 
 	// DeploymentUpdate Update a deployment by ID.
 	//
-	// Updates mutable settings of a deployment. Only the owner may update it.
+	// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2600,10 +2835,24 @@ type ClientInterface interface {
 	// Corresponds with GET /deployments/{id}/credentials/{clientId}/secret (the `DeploymentCredentialSecretRead` operationId).
 	DeploymentCredentialSecretRead(ctx context.Context, id string, clientId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeploymentRealmEnable Enable a deployment's realm.
+	//
+	// Enables the deployment's realm in Keycloak, if it was disabled, e.g. from its own admin console. Does nothing to a realm that is already enabled. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
+	//
+	// Corresponds with POST /deployments/{id}/enable-realm (the `DeploymentRealmEnable` operationId).
+	DeploymentRealmEnable(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeploymentMetricsDetail Get metrics for a deployment by ID.
 	//
 	// Corresponds with GET /deployments/{id}/metrics (the `DeploymentMetricsDetail` operationId).
 	DeploymentMetricsDetail(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeploymentRealmStatusGet Get whether a deployment's realm is enabled.
+	//
+	// Reads from the cluster whether the deployment's realm is enabled in Keycloak. A realm can be disabled from its own admin console, and a disabled realm refuses every login, the admin console included. Reads are reused for a few seconds. If the cluster can't be reached, returns the last value seen with `live` false rather than an error.
+	//
+	// Corresponds with GET /deployments/{id}/realm-status (the `DeploymentRealmStatusGet` operationId).
+	DeploymentRealmStatusGet(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeploymentTokenCreate Exchange a token for a deployment access token.
 	//
@@ -2650,6 +2899,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /orgs/{orgId} (the `OrgDelete` operationId).
 	OrgDelete(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OrgAwsMarketplaceGet Get the organization's AWS Marketplace contract.
+	//
+	// Returns the AWS Marketplace purchase linked to the organization, what it covers, and per tier how many clusters are in use and how many more can be created with `billing_source` `aws_marketplace`.
+	//
+	// Corresponds with GET /orgs/{orgId}/aws-marketplace (the `OrgAwsMarketplaceGet` operationId).
+	OrgAwsMarketplaceGet(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OrgBillingContactList List billing contacts for this organization.
 	//
@@ -2805,7 +3061,7 @@ func (c *Client) ClusterList(ctx context.Context, reqEditors ...RequestEditorFn)
 // Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 //
 // - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 // - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 //
 // Takes any type of body and a specified content type.
@@ -2828,7 +3084,7 @@ func (c *Client) ClusterCreateWithBody(ctx context.Context, contentType string, 
 // Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 //
 // - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 // - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 //
 // Takes a body of the `application/json` content type.
@@ -3057,7 +3313,7 @@ func (c *Client) ClusterDeploymentCreate(ctx context.Context, id string, body Cl
 
 // ClusterDeploymentImportWithBody Create a deployment from a realm export.
 //
-// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier.
+// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier. By default the realm is created as imported; set `apply-secure-defaults` to `true` to also apply Phase Two's recommended security settings, which can change the imported configuration.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3597,6 +3853,23 @@ func (c *Client) ClusterExtensionStandaloneConfirm(ctx context.Context, id strin
 	return c.Client.Do(req)
 }
 
+// ClusterExtensionStandaloneDownloadUrlGet Create a download URL for a standalone extension.
+//
+// Returns a presigned S3 URL, valid for 5 minutes, to download the extension's currently confirmed file. The file is served as an attachment named `file_name`. Allowed for whoever may upload the extension.
+//
+// Corresponds with GET /clusters/{id}/extensions/{extensionId}/standalone/download-url (the `ClusterExtensionStandaloneDownloadUrlGet` operationId).
+func (c *Client) ClusterExtensionStandaloneDownloadUrlGet(ctx context.Context, id string, extensionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClusterExtensionStandaloneDownloadUrlGetRequest(c.Server, id, extensionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClusterExtensionVersionCreateWithBody Create a new extension version.
 //
 // Registers a new version of a Keycloak-version-dependent extension for a target major version. This only creates the version record; use the returned version's upload URL to upload its jar.
@@ -3690,7 +3963,7 @@ func (c *Client) ClusterExtensionVersionAdminBlock(ctx context.Context, id strin
 
 // ClusterExtensionVersionConfirmWithBody Confirm an extension version upload.
 //
-// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3709,13 +3982,30 @@ func (c *Client) ClusterExtensionVersionConfirmWithBody(ctx context.Context, id 
 
 // ClusterExtensionVersionConfirm Confirm an extension version upload.
 //
-// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /clusters/{id}/extensions/{extensionId}/versions/{versionId}/confirm (the `ClusterExtensionVersionConfirm` operationId).
 func (c *Client) ClusterExtensionVersionConfirm(ctx context.Context, id string, extensionId string, versionId string, body ClusterExtensionVersionConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClusterExtensionVersionConfirmRequest(c.Server, id, extensionId, versionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClusterExtensionVersionDownloadUrlGet Create a download URL for an extension version.
+//
+// Returns a presigned S3 URL, valid for 5 minutes, to download the version's uploaded jar. The file is served as an attachment named `file_name`. Allowed for whoever may upload the version.
+//
+// Corresponds with GET /clusters/{id}/extensions/{extensionId}/versions/{versionId}/download-url (the `ClusterExtensionVersionDownloadUrlGet` operationId).
+func (c *Client) ClusterExtensionVersionDownloadUrlGet(ctx context.Context, id string, extensionId string, versionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClusterExtensionVersionDownloadUrlGetRequest(c.Server, id, extensionId, versionId)
 	if err != nil {
 		return nil, err
 	}
@@ -4262,7 +4552,7 @@ func (c *Client) DeploymentDetail(ctx context.Context, id string, reqEditors ...
 
 // DeploymentUpdateWithBody Update a deployment by ID.
 //
-// Updates mutable settings of a deployment. Only the owner may update it.
+// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4281,7 +4571,7 @@ func (c *Client) DeploymentUpdateWithBody(ctx context.Context, id string, conten
 
 // DeploymentUpdate Update a deployment by ID.
 //
-// Updates mutable settings of a deployment. Only the owner may update it.
+// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4648,11 +4938,45 @@ func (c *Client) DeploymentCredentialSecretRead(ctx context.Context, id string, 
 	return c.Client.Do(req)
 }
 
+// DeploymentRealmEnable Enable a deployment's realm.
+//
+// Enables the deployment's realm in Keycloak, if it was disabled, e.g. from its own admin console. Does nothing to a realm that is already enabled. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
+//
+// Corresponds with POST /deployments/{id}/enable-realm (the `DeploymentRealmEnable` operationId).
+func (c *Client) DeploymentRealmEnable(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeploymentRealmEnableRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeploymentMetricsDetail Get metrics for a deployment by ID.
 //
 // Corresponds with GET /deployments/{id}/metrics (the `DeploymentMetricsDetail` operationId).
 func (c *Client) DeploymentMetricsDetail(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeploymentMetricsDetailRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeploymentRealmStatusGet Get whether a deployment's realm is enabled.
+//
+// Reads from the cluster whether the deployment's realm is enabled in Keycloak. A realm can be disabled from its own admin console, and a disabled realm refuses every login, the admin console included. Reads are reused for a few seconds. If the cluster can't be reached, returns the last value seen with `live` false rather than an error.
+//
+// Corresponds with GET /deployments/{id}/realm-status (the `DeploymentRealmStatusGet` operationId).
+func (c *Client) DeploymentRealmStatusGet(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeploymentRealmStatusGetRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -4759,6 +5083,23 @@ func (c *Client) OrgList(ctx context.Context, reqEditors ...RequestEditorFn) (*h
 // Corresponds with DELETE /orgs/{orgId} (the `OrgDelete` operationId).
 func (c *Client) OrgDelete(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOrgDeleteRequest(c.Server, orgId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OrgAwsMarketplaceGet Get the organization's AWS Marketplace contract.
+//
+// Returns the AWS Marketplace purchase linked to the organization, what it covers, and per tier how many clusters are in use and how many more can be created with `billing_source` `aws_marketplace`.
+//
+// Corresponds with GET /orgs/{orgId}/aws-marketplace (the `OrgAwsMarketplaceGet` operationId).
+func (c *Client) OrgAwsMarketplaceGet(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOrgAwsMarketplaceGetRequest(c.Server, orgId)
 	if err != nil {
 		return nil, err
 	}
@@ -6520,6 +6861,47 @@ func NewClusterExtensionStandaloneConfirmRequestWithBody(server string, id strin
 	return req, nil
 }
 
+// NewClusterExtensionStandaloneDownloadUrlGetRequest constructs an http.Request for the ClusterExtensionStandaloneDownloadUrlGet method
+func NewClusterExtensionStandaloneDownloadUrlGetRequest(server string, id string, extensionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "extensionId", extensionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/clusters/%s/extensions/%s/standalone/download-url", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClusterExtensionVersionCreateRequest calls the generic ClusterExtensionVersionCreate builder with application/json body
 func NewClusterExtensionVersionCreateRequest(server string, id string, extensionId string, body ClusterExtensionVersionCreateJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -6740,6 +7122,54 @@ func NewClusterExtensionVersionConfirmRequestWithBody(server string, id string, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClusterExtensionVersionDownloadUrlGetRequest constructs an http.Request for the ClusterExtensionVersionDownloadUrlGet method
+func NewClusterExtensionVersionDownloadUrlGetRequest(server string, id string, extensionId string, versionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "extensionId", extensionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "versionId", versionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/clusters/%s/extensions/%s/versions/%s/download-url", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -8582,6 +9012,40 @@ func NewDeploymentCredentialSecretReadRequest(server string, id string, clientId
 	return req, nil
 }
 
+// NewDeploymentRealmEnableRequest constructs an http.Request for the DeploymentRealmEnable method
+func NewDeploymentRealmEnableRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/deployments/%s/enable-realm", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeploymentMetricsDetailRequest constructs an http.Request for the DeploymentMetricsDetail method
 func NewDeploymentMetricsDetailRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -8599,6 +9063,40 @@ func NewDeploymentMetricsDetailRequest(server string, id string) (*http.Request,
 	}
 
 	operationPath := fmt.Sprintf("/deployments/%s/metrics", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeploymentRealmStatusGetRequest constructs an http.Request for the DeploymentRealmStatusGet method
+func NewDeploymentRealmStatusGetRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/deployments/%s/realm-status", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -8771,6 +9269,40 @@ func NewOrgDeleteRequest(server string, orgId string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOrgAwsMarketplaceGetRequest constructs an http.Request for the OrgAwsMarketplaceGet method
+func NewOrgAwsMarketplaceGetRequest(server string, orgId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgId", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/aws-marketplace", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -9393,7 +9925,7 @@ type ClientWithResponsesInterface interface {
 	// Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 	//
 	// - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-	// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+	// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 	// - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -9406,7 +9938,7 @@ type ClientWithResponsesInterface interface {
 	// Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 	//
 	// - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-	// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+	// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 	// - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -9522,7 +10054,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClusterDeploymentImportWithBodyWithResponse Create a deployment from a realm export.
 	//
-	// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier.
+	// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier. By default the realm is created as imported; set `apply-secure-defaults` to `true` to also apply Phase Two's recommended security settings, which can change the imported configuration.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9788,6 +10320,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /clusters/{id}/extensions/{extensionId}/standalone/confirm (the `ClusterExtensionStandaloneConfirm` operationId).
 	ClusterExtensionStandaloneConfirmWithResponse(ctx context.Context, id string, extensionId string, body ClusterExtensionStandaloneConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*ClusterExtensionStandaloneConfirmResponse, error)
 
+	// ClusterExtensionStandaloneDownloadUrlGetWithResponse Create a download URL for a standalone extension.
+	//
+	// Returns a presigned S3 URL, valid for 5 minutes, to download the extension's currently confirmed file. The file is served as an attachment named `file_name`. Allowed for whoever may upload the extension.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /clusters/{id}/extensions/{extensionId}/standalone/download-url (the `ClusterExtensionStandaloneDownloadUrlGet` operationId).
+	ClusterExtensionStandaloneDownloadUrlGetWithResponse(ctx context.Context, id string, extensionId string, reqEditors ...RequestEditorFn) (*ClusterExtensionStandaloneDownloadUrlGetResponse, error)
+
 	// ClusterExtensionVersionCreateWithBodyWithResponse Create a new extension version.
 	//
 	// Registers a new version of a Keycloak-version-dependent extension for a target major version. This only creates the version record; use the returned version's upload URL to upload its jar.
@@ -9833,7 +10374,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClusterExtensionVersionConfirmWithBodyWithResponse Confirm an extension version upload.
 	//
-	// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+	// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9842,12 +10383,21 @@ type ClientWithResponsesInterface interface {
 
 	// ClusterExtensionVersionConfirmWithResponse Confirm an extension version upload.
 	//
-	// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+	// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /clusters/{id}/extensions/{extensionId}/versions/{versionId}/confirm (the `ClusterExtensionVersionConfirm` operationId).
 	ClusterExtensionVersionConfirmWithResponse(ctx context.Context, id string, extensionId string, versionId string, body ClusterExtensionVersionConfirmJSONRequestBody, reqEditors ...RequestEditorFn) (*ClusterExtensionVersionConfirmResponse, error)
+
+	// ClusterExtensionVersionDownloadUrlGetWithResponse Create a download URL for an extension version.
+	//
+	// Returns a presigned S3 URL, valid for 5 minutes, to download the version's uploaded jar. The file is served as an attachment named `file_name`. Allowed for whoever may upload the version.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /clusters/{id}/extensions/{extensionId}/versions/{versionId}/download-url (the `ClusterExtensionVersionDownloadUrlGet` operationId).
+	ClusterExtensionVersionDownloadUrlGetWithResponse(ctx context.Context, id string, extensionId string, versionId string, reqEditors ...RequestEditorFn) (*ClusterExtensionVersionDownloadUrlGetResponse, error)
 
 	// ClusterExtensionVersionReportWithResponse Read the security scan report for an extension version.
 	//
@@ -10117,7 +10667,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeploymentUpdateWithBodyWithResponse Update a deployment by ID.
 	//
-	// Updates mutable settings of a deployment. Only the owner may update it.
+	// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10126,7 +10676,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeploymentUpdateWithResponse Update a deployment by ID.
 	//
-	// Updates mutable settings of a deployment. Only the owner may update it.
+	// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10307,12 +10857,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /deployments/{id}/credentials/{clientId}/secret (the `DeploymentCredentialSecretRead` operationId).
 	DeploymentCredentialSecretReadWithResponse(ctx context.Context, id string, clientId string, reqEditors ...RequestEditorFn) (*DeploymentCredentialSecretReadResponse, error)
 
+	// DeploymentRealmEnableWithResponse Enable a deployment's realm.
+	//
+	// Enables the deployment's realm in Keycloak, if it was disabled, e.g. from its own admin console. Does nothing to a realm that is already enabled. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /deployments/{id}/enable-realm (the `DeploymentRealmEnable` operationId).
+	DeploymentRealmEnableWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeploymentRealmEnableResponse, error)
+
 	// DeploymentMetricsDetailWithResponse Get metrics for a deployment by ID.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /deployments/{id}/metrics (the `DeploymentMetricsDetail` operationId).
 	DeploymentMetricsDetailWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeploymentMetricsDetailResponse, error)
+
+	// DeploymentRealmStatusGetWithResponse Get whether a deployment's realm is enabled.
+	//
+	// Reads from the cluster whether the deployment's realm is enabled in Keycloak. A realm can be disabled from its own admin console, and a disabled realm refuses every login, the admin console included. Reads are reused for a few seconds. If the cluster can't be reached, returns the last value seen with `live` false rather than an error.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /deployments/{id}/realm-status (the `DeploymentRealmStatusGet` operationId).
+	DeploymentRealmStatusGetWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeploymentRealmStatusGetResponse, error)
 
 	// DeploymentTokenCreateWithResponse Exchange a token for a deployment access token.
 	//
@@ -10367,6 +10935,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /orgs/{orgId} (the `OrgDelete` operationId).
 	OrgDeleteWithResponse(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*OrgDeleteResponse, error)
+
+	// OrgAwsMarketplaceGetWithResponse Get the organization's AWS Marketplace contract.
+	//
+	// Returns the AWS Marketplace purchase linked to the organization, what it covers, and per tier how many clusters are in use and how many more can be created with `billing_source` `aws_marketplace`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{orgId}/aws-marketplace (the `OrgAwsMarketplaceGet` operationId).
+	OrgAwsMarketplaceGetWithResponse(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*OrgAwsMarketplaceGetResponse, error)
 
 	// OrgBillingContactListWithResponse List billing contacts for this organization.
 	//
@@ -11881,6 +12458,47 @@ func (r ClusterExtensionStandaloneConfirmResponse) ContentType() string {
 	return ""
 }
 
+type ClusterExtensionStandaloneDownloadUrlGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DownloadUrl
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClusterExtensionStandaloneDownloadUrlGetResponse) GetJSON200() *DownloadUrl {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ClusterExtensionStandaloneDownloadUrlGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClusterExtensionStandaloneDownloadUrlGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClusterExtensionStandaloneDownloadUrlGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClusterExtensionStandaloneDownloadUrlGetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ClusterExtensionVersionCreateResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12032,6 +12650,47 @@ func (r ClusterExtensionVersionConfirmResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClusterExtensionVersionConfirmResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClusterExtensionVersionDownloadUrlGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DownloadUrl
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClusterExtensionVersionDownloadUrlGetResponse) GetJSON200() *DownloadUrl {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ClusterExtensionVersionDownloadUrlGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClusterExtensionVersionDownloadUrlGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClusterExtensionVersionDownloadUrlGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClusterExtensionVersionDownloadUrlGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13615,6 +14274,47 @@ func (r DeploymentCredentialSecretReadResponse) ContentType() string {
 	return ""
 }
 
+type DeploymentRealmEnableResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RealmStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeploymentRealmEnableResponse) GetJSON200() *RealmStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r DeploymentRealmEnableResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeploymentRealmEnableResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeploymentRealmEnableResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeploymentRealmEnableResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeploymentMetricsDetailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13650,6 +14350,47 @@ func (r DeploymentMetricsDetailResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeploymentMetricsDetailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeploymentRealmStatusGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RealmStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeploymentRealmStatusGetResponse) GetJSON200() *RealmStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r DeploymentRealmStatusGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeploymentRealmStatusGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeploymentRealmStatusGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeploymentRealmStatusGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13841,6 +14582,40 @@ func (r OrgDeleteResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OrgDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OrgAwsMarketplaceGetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r OrgAwsMarketplaceGetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OrgAwsMarketplaceGetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OrgAwsMarketplaceGetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OrgAwsMarketplaceGetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14406,7 +15181,7 @@ func (c *ClientWithResponses) ClusterListWithResponse(ctx context.Context, reqEd
 // Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 //
 // - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 // - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -14425,7 +15200,7 @@ func (c *ClientWithResponses) ClusterCreateWithBodyWithResponse(ctx context.Cont
 // Starts creation of a dedicated cluster for an organization. Provisioning begins once payment is settled, and the response tells you what is needed to get there — exactly one of three shapes:
 //
 // - `link` set: redirect the browser to this Stripe Checkout URL to complete payment setup. This is what you get whenever `payment_method_id` is omitted.
-// - `cluster` set: an existing `payment_method_id` was charged successfully and the cluster is created; no further action is needed.
+// - `cluster` set: an existing `payment_method_id` was charged successfully, or `billing_source` is `aws_marketplace` and the contract had free capacity; the cluster is created and no further action is needed.
 // - `requires_action` true, with `client_secret` and `cluster_id`: the payment method needs additional authentication (3DS/SCA). Complete the returned PaymentIntent client secret inline with Stripe.js; the cluster already exists and provisions once payment confirms.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -14619,7 +15394,7 @@ func (c *ClientWithResponses) ClusterDeploymentCreateWithResponse(ctx context.Co
 
 // ClusterDeploymentImportWithBodyWithResponse Create a deployment from a realm export.
 //
-// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier.
+// Creates a new deployment on this cluster from an exported Keycloak realm JSON file. The realm is imported asynchronously; poll the returned deployment until its state leaves PENDING. Importing users is not supported — the file must not contain a `users` array. The cluster must be ACTIVE, and the number of deployments is limited by the cluster's tier. By default the realm is created as imported; set `apply-secure-defaults` to `true` to also apply Phase Two's recommended security settings, which can change the imported configuration.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15065,6 +15840,21 @@ func (c *ClientWithResponses) ClusterExtensionStandaloneConfirmWithResponse(ctx 
 	return ParseClusterExtensionStandaloneConfirmResponse(rsp)
 }
 
+// ClusterExtensionStandaloneDownloadUrlGetWithResponse Create a download URL for a standalone extension.
+//
+// Returns a presigned S3 URL, valid for 5 minutes, to download the extension's currently confirmed file. The file is served as an attachment named `file_name`. Allowed for whoever may upload the extension.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /clusters/{id}/extensions/{extensionId}/standalone/download-url (the `ClusterExtensionStandaloneDownloadUrlGet` operationId).
+func (c *ClientWithResponses) ClusterExtensionStandaloneDownloadUrlGetWithResponse(ctx context.Context, id string, extensionId string, reqEditors ...RequestEditorFn) (*ClusterExtensionStandaloneDownloadUrlGetResponse, error) {
+	rsp, err := c.ClusterExtensionStandaloneDownloadUrlGet(ctx, id, extensionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClusterExtensionStandaloneDownloadUrlGetResponse(rsp)
+}
+
 // ClusterExtensionVersionCreateWithBodyWithResponse Create a new extension version.
 //
 // Registers a new version of a Keycloak-version-dependent extension for a target major version. This only creates the version record; use the returned version's upload URL to upload its jar.
@@ -15140,7 +15930,7 @@ func (c *ClientWithResponses) ClusterExtensionVersionAdminBlockWithResponse(ctx 
 
 // ClusterExtensionVersionConfirmWithBodyWithResponse Confirm an extension version upload.
 //
-// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15155,7 +15945,7 @@ func (c *ClientWithResponses) ClusterExtensionVersionConfirmWithBodyWithResponse
 
 // ClusterExtensionVersionConfirmWithResponse Confirm an extension version upload.
 //
-// Verifies the jar was uploaded to the presigned URL and records its location on the version. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
+// Verifies the jar was uploaded to the presigned URL and records its location on the version. `resource_key` must be the key `upload-url` issued for this version; any other key is rejected with a 400. For a `THEME` extension the jar must hold only theme resources: one containing classes, `META-INF/services` entries, script providers, nested jars or native libraries is rejected with a 400. An accepted theme jar is copied to a server-owned key, which is the `resourceKey` the response returns. If extension scanning is enabled for the cluster, this also queues a security scan of the jar.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15166,6 +15956,21 @@ func (c *ClientWithResponses) ClusterExtensionVersionConfirmWithResponse(ctx con
 		return nil, err
 	}
 	return ParseClusterExtensionVersionConfirmResponse(rsp)
+}
+
+// ClusterExtensionVersionDownloadUrlGetWithResponse Create a download URL for an extension version.
+//
+// Returns a presigned S3 URL, valid for 5 minutes, to download the version's uploaded jar. The file is served as an attachment named `file_name`. Allowed for whoever may upload the version.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /clusters/{id}/extensions/{extensionId}/versions/{versionId}/download-url (the `ClusterExtensionVersionDownloadUrlGet` operationId).
+func (c *ClientWithResponses) ClusterExtensionVersionDownloadUrlGetWithResponse(ctx context.Context, id string, extensionId string, versionId string, reqEditors ...RequestEditorFn) (*ClusterExtensionVersionDownloadUrlGetResponse, error) {
+	rsp, err := c.ClusterExtensionVersionDownloadUrlGet(ctx, id, extensionId, versionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClusterExtensionVersionDownloadUrlGetResponse(rsp)
 }
 
 // ClusterExtensionVersionReportWithResponse Read the security scan report for an extension version.
@@ -15616,7 +16421,7 @@ func (c *ClientWithResponses) DeploymentDetailWithResponse(ctx context.Context, 
 
 // DeploymentUpdateWithBodyWithResponse Update a deployment by ID.
 //
-// Updates mutable settings of a deployment. Only the owner may update it.
+// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15631,7 +16436,7 @@ func (c *ClientWithResponses) DeploymentUpdateWithBodyWithResponse(ctx context.C
 
 // DeploymentUpdateWithResponse Update a deployment by ID.
 //
-// Updates mutable settings of a deployment. Only the owner may update it.
+// Updates mutable settings of a deployment. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15938,6 +16743,21 @@ func (c *ClientWithResponses) DeploymentCredentialSecretReadWithResponse(ctx con
 	return ParseDeploymentCredentialSecretReadResponse(rsp)
 }
 
+// DeploymentRealmEnableWithResponse Enable a deployment's realm.
+//
+// Enables the deployment's realm in Keycloak, if it was disabled, e.g. from its own admin console. Does nothing to a realm that is already enabled. Allowed for the realm's owner (its creator) and for members of the cluster's organization with the manage-clusters role.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /deployments/{id}/enable-realm (the `DeploymentRealmEnable` operationId).
+func (c *ClientWithResponses) DeploymentRealmEnableWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeploymentRealmEnableResponse, error) {
+	rsp, err := c.DeploymentRealmEnable(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeploymentRealmEnableResponse(rsp)
+}
+
 // DeploymentMetricsDetailWithResponse Get metrics for a deployment by ID.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15949,6 +16769,21 @@ func (c *ClientWithResponses) DeploymentMetricsDetailWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseDeploymentMetricsDetailResponse(rsp)
+}
+
+// DeploymentRealmStatusGetWithResponse Get whether a deployment's realm is enabled.
+//
+// Reads from the cluster whether the deployment's realm is enabled in Keycloak. A realm can be disabled from its own admin console, and a disabled realm refuses every login, the admin console included. Reads are reused for a few seconds. If the cluster can't be reached, returns the last value seen with `live` false rather than an error.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /deployments/{id}/realm-status (the `DeploymentRealmStatusGet` operationId).
+func (c *ClientWithResponses) DeploymentRealmStatusGetWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeploymentRealmStatusGetResponse, error) {
+	rsp, err := c.DeploymentRealmStatusGet(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeploymentRealmStatusGetResponse(rsp)
 }
 
 // DeploymentTokenCreateWithResponse Exchange a token for a deployment access token.
@@ -16039,6 +16874,21 @@ func (c *ClientWithResponses) OrgDeleteWithResponse(ctx context.Context, orgId s
 		return nil, err
 	}
 	return ParseOrgDeleteResponse(rsp)
+}
+
+// OrgAwsMarketplaceGetWithResponse Get the organization's AWS Marketplace contract.
+//
+// Returns the AWS Marketplace purchase linked to the organization, what it covers, and per tier how many clusters are in use and how many more can be created with `billing_source` `aws_marketplace`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{orgId}/aws-marketplace (the `OrgAwsMarketplaceGet` operationId).
+func (c *ClientWithResponses) OrgAwsMarketplaceGetWithResponse(ctx context.Context, orgId string, reqEditors ...RequestEditorFn) (*OrgAwsMarketplaceGetResponse, error) {
+	rsp, err := c.OrgAwsMarketplaceGet(ctx, orgId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOrgAwsMarketplaceGetResponse(rsp)
 }
 
 // OrgBillingContactListWithResponse List billing contacts for this organization.
@@ -17145,6 +17995,35 @@ func ParseClusterExtensionStandaloneConfirmResponse(rsp *http.Response) (*Cluste
 	return response, nil
 }
 
+// ParseClusterExtensionStandaloneDownloadUrlGetResponse parses an HTTP response from a ClusterExtensionStandaloneDownloadUrlGetWithResponse call
+func ParseClusterExtensionStandaloneDownloadUrlGetResponse(rsp *http.Response) (*ClusterExtensionStandaloneDownloadUrlGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClusterExtensionStandaloneDownloadUrlGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DownloadUrl
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseClusterExtensionVersionCreateResponse parses an HTTP response from a ClusterExtensionVersionCreateWithResponse call
 func ParseClusterExtensionVersionCreateResponse(rsp *http.Response) (*ClusterExtensionVersionCreateResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17233,6 +18112,35 @@ func ParseClusterExtensionVersionConfirmResponse(rsp *http.Response) (*ClusterEx
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClusterExtensionVersionDownloadUrlGetResponse parses an HTTP response from a ClusterExtensionVersionDownloadUrlGetWithResponse call
+func ParseClusterExtensionVersionDownloadUrlGetResponse(rsp *http.Response) (*ClusterExtensionVersionDownloadUrlGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClusterExtensionVersionDownloadUrlGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DownloadUrl
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
 
 	}
 
@@ -18189,6 +19097,41 @@ func ParseDeploymentCredentialSecretReadResponse(rsp *http.Response) (*Deploymen
 	return response, nil
 }
 
+// ParseDeploymentRealmEnableResponse parses an HTTP response from a DeploymentRealmEnableWithResponse call
+func ParseDeploymentRealmEnableResponse(rsp *http.Response) (*DeploymentRealmEnableResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeploymentRealmEnableResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RealmStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseDeploymentMetricsDetailResponse parses an HTTP response from a DeploymentMetricsDetailWithResponse call
 func ParseDeploymentMetricsDetailResponse(rsp *http.Response) (*DeploymentMetricsDetailResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -18205,6 +19148,32 @@ func ParseDeploymentMetricsDetailResponse(rsp *http.Response) (*DeploymentMetric
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Metrics
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeploymentRealmStatusGetResponse parses an HTTP response from a DeploymentRealmStatusGetWithResponse call
+func ParseDeploymentRealmStatusGetResponse(rsp *http.Response) (*DeploymentRealmStatusGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeploymentRealmStatusGetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RealmStatus
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -18318,6 +19287,22 @@ func ParseOrgDeleteResponse(rsp *http.Response) (*OrgDeleteResponse, error) {
 	}
 
 	response := &OrgDeleteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseOrgAwsMarketplaceGetResponse parses an HTTP response from a OrgAwsMarketplaceGetWithResponse call
+func ParseOrgAwsMarketplaceGetResponse(rsp *http.Response) (*OrgAwsMarketplaceGetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OrgAwsMarketplaceGetResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

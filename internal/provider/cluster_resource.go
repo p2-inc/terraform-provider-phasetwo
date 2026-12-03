@@ -201,7 +201,7 @@ func (r *clusterResource) Create(ctx context.Context, req resource.CreateRequest
 		Region:          plan.Region.ValueString(),
 		OrgId:           orgID,
 		PaymentMethodId: &pmID,
-		Tier:            &tier,
+		Tier:            tier,
 		BillingPeriod:   &period,
 	}
 	if !plan.Domain.IsNull() && plan.Domain.ValueString() != "" {
