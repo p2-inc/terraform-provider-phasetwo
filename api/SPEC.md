@@ -23,6 +23,14 @@ make generate                                                 # regenerate inter
 point it at, so it needs a JDK and Maven. It copies the file and prints a diff; updating the pin
 above is a deliberate edit.
 
+## Changes on top of the pin
+
+Ported by hand from a later `phasetwo-keycloak` commit (`01965716f9ec2d46a653995560f6f3bf69e37ba0`,
+branch `dev`), copied verbatim from the spec it generates. The next `make sync-spec` brings them in
+anyway, and this section can then go.
+
+- `CustomerDomain.validationRecordsRequired`, and the matching `domainRecords` description.
+
 ## Known spec limitations the client works around
 
 - **No `operationId` for error responses.** The spec documents only success codes, so the client

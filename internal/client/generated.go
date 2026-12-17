@@ -448,7 +448,7 @@ type CustomerDomain struct {
 	// Domain The custom hostname, e.g. `auth.example.com`.
 	Domain string `json:"domain"`
 
-	// DomainRecords DNS records to create in order to validate the domain and issue its certificate. Empty once validation has completed.
+	// DomainRecords DNS records to create in order to validate the domain and issue its certificate. Empty once validation has completed, and always empty when `validationRecordsRequired` is false.
 	DomainRecords *[]DomainRecord `json:"domainRecords,omitempty"`
 
 	// Id Unique identifier of the custom domain.
@@ -459,6 +459,9 @@ type CustomerDomain struct {
 
 	// Type What the hostname is used for.
 	Type DomainType `json:"type"`
+
+	// ValidationRecordsRequired Whether the domain's certificate needs DNS validation records. When false, the certificate is validated without them: `domainRecords` is empty and stays empty, and only the domain's CNAME to the cluster is needed.
+	ValidationRecordsRequired *bool `json:"validationRecordsRequired,omitempty"`
 }
 
 // CustomerDomainValidation DNS validation and TLS certificate status of a custom domain. The domain is only usable as a cluster's primary hostname once `certificateStatus` is `ISSUED`.

@@ -116,7 +116,37 @@ provider keeps the last applied value in state and cannot detect a change made o
 **Custom domains need DNS records you create yourself.** `phasetwo_cluster_domain` returns
 `domain_records`; create them at your DNS provider, and only then point
 `phasetwo_cluster_primary_host` at the domain. `wait_for_certificate` is off by default because
-turning it on in the same apply that creates those records would deadlock.
+turning it on in the same apply that creates those records would deadlock. Some certificates are
+validated without DNS validation records: then `validation_records_required` is false and
+`domain_records` is empty, and only the hostname's CNAME to the cluster is needed. This can change
+on an existing domain; a `for_each` over `domain_records` then destroys the validation records it
+created, which is expected.
+
+`domain_records` is only known once the domain exists, so Terraform can't plan a `for_each` over it
+in the same run that creates the domain. Apply the domain first, then the rest:
+
+```sh
+terraform apply -target=phasetwo_cluster_domain.auth
+terraform apply
+```
+
+Record names and values come back fully qualified, with a trailing dot. DNS providers that store
+them without one, such as Cloudflare, need it trimmed, or every plan shows a change:
+
+```hcl
+resource "cloudflare_dns_record" "validation" {
+  for_each = {
+    for record in phasetwo_cluster_domain.auth.domain_records : record.name => record
+  }
+
+  zone_id = var.zone_id
+  name    = trimsuffix(each.value.name, ".")
+  type    = each.value.type
+  content = trimsuffix(each.value.value, ".")
+  ttl     = 60
+  proxied = false
+}
+```
 
 **Tier limits are enforced by the API** and surface as 409s:
 
