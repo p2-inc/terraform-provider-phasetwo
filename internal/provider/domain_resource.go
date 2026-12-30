@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -37,10 +38,11 @@ type clusterDomainResource struct {
 	client *api.Client
 }
 
-type domainRecordModel struct {
-	Type  types.String `tfsdk:"type"`
-	Name  types.String `tfsdk:"name"`
-	Value types.String `tfsdk:"value"`
+// domainRecordAttrTypes is the object type of one domain_records element.
+var domainRecordAttrTypes = map[string]attr.Type{
+	"type":  types.StringType,
+	"name":  types.StringType,
+	"value": types.StringType,
 }
 
 type clusterDomainModel struct {
@@ -49,12 +51,15 @@ type clusterDomainModel struct {
 	Host               types.String `tfsdk:"host"`
 	WaitForCertificate types.Bool   `tfsdk:"wait_for_certificate"`
 
-	Type              types.String        `tfsdk:"type"`
-	Status            types.String        `tfsdk:"status"`
-	CertificateStatus types.String        `tfsdk:"certificate_status"`
-	DomainRecords     []domainRecordModel `tfsdk:"domain_records"`
-	OrganizationID    types.String        `tfsdk:"organization_id"`
-	CreatedAt         types.String        `tfsdk:"created_at"`
+	Type                      types.String `tfsdk:"type"`
+	Status                    types.String `tfsdk:"status"`
+	CertificateStatus         types.String `tfsdk:"certificate_status"`
+	ValidationRecordsRequired types.Bool   `tfsdk:"validation_records_required"`
+	// A types.List, not a Go slice: in a plan the computed list is unknown, which a slice can't
+	// hold (reading the plan into the model would fail on create).
+	DomainRecords  types.List   `tfsdk:"domain_records"`
+	OrganizationID types.String `tfsdk:"organization_id"`
+	CreatedAt      types.String `tfsdk:"created_at"`
 
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
@@ -69,6 +74,11 @@ func (r *clusterDomainResource) Schema(ctx context.Context, _ resource.SchemaReq
 			"Creating this registers the hostname and starts DNS validation. It does **not** " +
 			"create DNS records for you — read `domain_records` and create them at your DNS " +
 			"provider, after which Phase Two validates the domain and issues a certificate.\n\n" +
+			"Some certificates are validated without DNS validation records; then " +
+			"`validation_records_required` is false, `domain_records` is empty, and only the " +
+			"hostname's CNAME to the cluster is needed. A domain that had validation records " +
+			"can switch to this later: its `domain_records` then become empty, and the DNS " +
+			"records you created from them are no longer needed.\n\n" +
 			"Adding a domain does not start serving traffic on it. Once its certificate is " +
 			"issued, point `phasetwo_cluster_primary_host` at it.\n\n" +
 			"~> Part of domain provisioning can involve a manual step on the Phase Two side, so " +
@@ -95,7 +105,8 @@ func (r *clusterDomainResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Computed: true,
 				Default:  booldefault.StaticBool(false),
 				MarkdownDescription: "Block until the TLS certificate is issued. Off by default, " +
-					"because issuance waits on DNS records that Terraform has not created yet — " +
+					"because issuance waits on DNS records (the records in `domain_records`, or " +
+					"the hostname's CNAME to the cluster) that Terraform may not have created yet — " +
 					"turning it on in the same apply that creates those records will deadlock. " +
 					"Use it in a later apply, or with a `depends_on` covering your DNS resources.",
 			},
@@ -114,10 +125,19 @@ func (r *clusterDomainResource) Schema(ctx context.Context, _ resource.SchemaReq
 				MarkdownDescription: "TLS certificate status. The domain can serve traffic once " +
 					"this is `ISSUED`.",
 			},
+			"validation_records_required": schema.BoolAttribute{
+				Computed: true,
+				MarkdownDescription: "Whether the certificate needs the DNS validation records in " +
+					"`domain_records`. When false, the certificate is validated without them: " +
+					"`domain_records` is empty and stays empty, and only the hostname's CNAME to " +
+					"the cluster is needed. Can change from true to false on an existing domain.",
+			},
 			"domain_records": schema.ListNestedAttribute{
 				Computed: true,
 				MarkdownDescription: "DNS records to create in order to validate the domain. Empty " +
-					"once validation has completed.",
+					"once validation has completed, and always empty when " +
+					"`validation_records_required` is false. May still be empty for a short while " +
+					"after the domain is added, while the records are being generated.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"type": schema.StringAttribute{
@@ -306,15 +326,14 @@ func (r *clusterDomainResource) waitForCertificate(
 			return v, nil
 		case api.CertFailed, api.CertTimedOut, api.CertRevoked, api.CertExpired:
 			return v, fmt.Errorf("certificate for domain %s is in %s (DNS validation: %s); "+
-				"check that the records in domain_records exist and are correct",
-				domainID, v.CertificateStatus, v.Status)
+				"check that %s",
+				domainID, v.CertificateStatus, v.Status, dnsRecordsHint(v.Domain))
 		}
 
 		if time.Now().After(deadline) {
 			return v, fmt.Errorf("timed out after %s waiting for the certificate on domain %s "+
-				"(certificate %s, DNS validation %s); this usually means the DNS records in "+
-				"domain_records have not been created yet",
-				timeout, domainID, v.CertificateStatus, v.Status)
+				"(certificate %s, DNS validation %s); check that %s",
+				timeout, domainID, v.CertificateStatus, v.Status, dnsRecordsHint(v.Domain))
 		}
 		select {
 		case <-ctx.Done():
@@ -334,18 +353,31 @@ func (r *clusterDomainResource) applyValidation(m *clusterDomainModel, v *client
 	m.Type = types.StringValue(string(d.Type))
 	m.OrganizationID = stringOrNull(d.OrganizationId)
 	m.CreatedAt = epochMillisPtrToRFC3339(d.CreatedAt)
+	m.ValidationRecordsRequired = types.BoolValue(validationRecordsRequired(d))
 
-	m.DomainRecords = nil
+	records := []attr.Value{}
 	if d.DomainRecords != nil {
 		for _, rec := range *d.DomainRecords {
-			m.DomainRecords = append(m.DomainRecords, domainRecordModel{
-				Type:  types.StringValue(string(rec.Type)),
-				Name:  types.StringValue(rec.Name),
-				Value: types.StringValue(rec.Value),
-			})
+			records = append(records, types.ObjectValueMust(domainRecordAttrTypes, map[string]attr.Value{
+				"type":  types.StringValue(string(rec.Type)),
+				"name":  types.StringValue(rec.Name),
+				"value": types.StringValue(rec.Value),
+			}))
 		}
 	}
-	if m.DomainRecords == nil {
-		m.DomainRecords = []domainRecordModel{}
+	m.DomainRecords = types.ListValueMust(types.ObjectType{AttrTypes: domainRecordAttrTypes}, records)
+}
+
+// validationRecordsRequired reports whether the domain's certificate needs the DNS validation
+// records in domainRecords. API versions that predate the field always needed them.
+func validationRecordsRequired(d client.CustomerDomain) bool {
+	return d.ValidationRecordsRequired == nil || *d.ValidationRecordsRequired
+}
+
+// dnsRecordsHint names the DNS records a stuck certificate is waiting on.
+func dnsRecordsHint(d client.CustomerDomain) string {
+	if validationRecordsRequired(d) {
+		return "the records in domain_records exist and are correct"
 	}
+	return "the hostname's CNAME to the cluster exists and is correct"
 }

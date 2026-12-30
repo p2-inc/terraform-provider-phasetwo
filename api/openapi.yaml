@@ -2421,11 +2421,18 @@ components:
           description: "When the domain was added, as epoch milliseconds."
           type: integer
         domainRecords:
-          description: DNS records to create in order to validate the domain and issue
-            its certificate. Empty once validation has completed.
+          description: "DNS records to create in order to validate the domain and\
+            \ issue its certificate. Empty once validation has completed, and always\
+            \ empty when `validationRecordsRequired` is false."
           type: array
           items:
             $ref: "#/components/schemas/DomainRecord"
+        validationRecordsRequired:
+          description: "Whether the domain's certificate needs DNS validation records.\
+            \ When false, the certificate is validated without them: `domainRecords`\
+            \ is empty and stays empty, and only the domain's CNAME to the cluster\
+            \ is needed."
+          type: boolean
     CustomerDomainValidation:
       description: DNS validation and TLS certificate status of a custom domain. The
         domain is only usable as a cluster's primary hostname once `certificateStatus`

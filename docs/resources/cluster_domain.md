@@ -5,6 +5,7 @@ subcategory: ""
 description: |-
   A custom hostname on a dedicated cluster.
   Creating this registers the hostname and starts DNS validation. It does not create DNS records for you — read domain_records and create them at your DNS provider, after which Phase Two validates the domain and issues a certificate.
+  Some certificates are validated without DNS validation records; then validation_records_required is false, domain_records is empty, and only the hostname's CNAME to the cluster is needed. A domain that had validation records can switch to this later: its domain_records then become empty, and the DNS records you created from them are no longer needed.
   Adding a domain does not start serving traffic on it. Once its certificate is issued, point phasetwo_cluster_primary_host at it.
   ~> Part of domain provisioning can involve a manual step on the Phase Two side, so wait_for_certificate is off by default. Turning it on can block an apply for a long time.
 ---
@@ -14,6 +15,8 @@ description: |-
 A custom hostname on a dedicated cluster.
 
 Creating this registers the hostname and starts DNS validation. It does **not** create DNS records for you — read `domain_records` and create them at your DNS provider, after which Phase Two validates the domain and issues a certificate.
+
+Some certificates are validated without DNS validation records; then `validation_records_required` is false, `domain_records` is empty, and only the hostname's CNAME to the cluster is needed. A domain that had validation records can switch to this later: its `domain_records` then become empty, and the DNS records you created from them are no longer needed.
 
 Adding a domain does not start serving traffic on it. Once its certificate is issued, point `phasetwo_cluster_primary_host` at it.
 
@@ -28,7 +31,14 @@ resource "phasetwo_cluster_domain" "auth" {
 }
 
 # Phase Two validates the domain by DNS. Create the records it asks for — here with the AWS
-# provider, but any DNS provider works.
+# provider, but any DNS provider works. domain_records is only known once the domain exists, so
+# apply the domain first (terraform apply -target=phasetwo_cluster_domain.auth), then the rest.
+#
+# Some certificates are validated without DNS validation records. Then
+# validation_records_required is false, domain_records is empty, and this for_each creates
+# nothing; only the hostname's CNAME to the cluster is needed. An existing domain can switch
+# to this: its domain_records become empty, and the next plan destroys the validation records
+# created here. That is expected, and harmless.
 resource "aws_route53_record" "validation" {
   for_each = {
     for record in phasetwo_cluster_domain.auth.domain_records : record.name => record
@@ -59,17 +69,18 @@ output "certificate_status" {
 ### Optional
 
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
-- `wait_for_certificate` (Boolean) Block until the TLS certificate is issued. Off by default, because issuance waits on DNS records that Terraform has not created yet — turning it on in the same apply that creates those records will deadlock. Use it in a later apply, or with a `depends_on` covering your DNS resources.
+- `wait_for_certificate` (Boolean) Block until the TLS certificate is issued. Off by default, because issuance waits on DNS records (the records in `domain_records`, or the hostname's CNAME to the cluster) that Terraform may not have created yet — turning it on in the same apply that creates those records will deadlock. Use it in a later apply, or with a `depends_on` covering your DNS resources.
 
 ### Read-Only
 
 - `certificate_status` (String) TLS certificate status. The domain can serve traffic once this is `ISSUED`.
 - `created_at` (String) When the domain was added, as an RFC 3339 timestamp.
-- `domain_records` (Attributes List) DNS records to create in order to validate the domain. Empty once validation has completed. (see [below for nested schema](#nestedatt--domain_records))
+- `domain_records` (Attributes List) DNS records to create in order to validate the domain. Empty once validation has completed, and always empty when `validation_records_required` is false. May still be empty for a short while after the domain is added, while the records are being generated. (see [below for nested schema](#nestedatt--domain_records))
 - `id` (String) Unique identifier of the custom domain.
 - `organization_id` (String) ID of the organization that owns the cluster.
 - `status` (String) DNS validation status: `PENDING_VALIDATION`, `SUCCESS`, `FAILED` or `NOT_FOUND`.
 - `type` (String) What the hostname is used for: `WEB` or `MAIL`.
+- `validation_records_required` (Boolean) Whether the certificate needs the DNS validation records in `domain_records`. When false, the certificate is validated without them: `domain_records` is empty and stays empty, and only the hostname's CNAME to the cluster is needed. Can change from true to false on an existing domain.
 
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`
