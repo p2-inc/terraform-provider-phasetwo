@@ -7,8 +7,8 @@ published anywhere, so it is vendored here and pinned.
 | | |
 |---|---|
 | Source repo | `p2-inc/phasetwo-keycloak` |
-| Pinned commit | `c52ee8af22e5bd6049c305fb92d84a535fcf1819` |
-| Branch at pin | `dev` |
+| Pinned commit | `8655d988263008f1be3ec04127725b7b3e0a3cd7` |
+| Branch at pin | `instant-protect` (p2-inc/phasetwo-keycloak#947); re-pin to `dev` once it merges |
 
 Rebuilding from that commit reproduces this file byte for byte.
 
@@ -22,14 +22,6 @@ make generate                                                 # regenerate inter
 `sync-spec` runs `mvn -pl phasetwo-module -am -DskipTests process-classes` in the checkout you
 point it at, so it needs a JDK and Maven. It copies the file and prints a diff; updating the pin
 above is a deliberate edit.
-
-## Changes on top of the pin
-
-Ported by hand from a later `phasetwo-keycloak` commit (`01965716f9ec2d46a653995560f6f3bf69e37ba0`,
-branch `dev`), copied verbatim from the spec it generates. The next `make sync-spec` brings them in
-anyway, and this section can then go.
-
-- `CustomerDomain.validationRecordsRequired`, and the matching `domainRecords` description.
 
 ## Known spec limitations the client works around
 
